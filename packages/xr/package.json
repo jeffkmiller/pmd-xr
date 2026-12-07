@@ -1,0 +1,19 @@
+{
+  "name": "@pmd-xr/xr",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PMD-XR WebXR input: controller and hand rays, grabbing, two-handed scaling, and the in-world control panel.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pmd-xr/core": "0.1.0",
+    "@pmd-xr/render": "0.1.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
+  }
+}
