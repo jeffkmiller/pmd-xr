@@ -1,14 +1,17 @@
 /**
- * Viewer entry point: wires store -> scene, desktop controls, and the WebXR entry button.
- * Immersive VR is entered with the "Enter VR" button (Quest browser / WebXR emulator).
+ * Viewer entry point: wires store -> scene, desktop controls, XR input and the in-world panel,
+ * and the WebXR entry button. Immersive VR is entered with the "Enter VR" button
+ * (Quest browser / WebXR emulator).
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { VRButton } from "three/examples/jsm/webxr/VRButton.js";
 import { Store, initialState } from "@pmd-xr/core";
 import { SceneView } from "@pmd-xr/render";
-import { detectMode, loadSample } from "./data";
+import { VRPanel, XRInput } from "@pmd-xr/xr";
+import { detectMode, listSamples, loadSample, type SampleInfo } from "./data";
 import { addSequenceAsPlot, mountPanel } from "./panel";
+import { vrPanelContent } from "./vrPanel";
 
 const container = document.getElementById("app")!;
 
@@ -17,7 +20,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.xr.enabled = true;
 container.appendChild(renderer.domElement);
-document.body.appendChild(VRButton.createButton(renderer));
+// Hand tracking must be requested explicitly, or the headset reports no hands.
+document.body.appendChild(VRButton.createButton(renderer, { optionalFeatures: ["hand-tracking"] }));
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0e1118);
@@ -40,6 +44,11 @@ scene.add(sceneView.workspace);
 store.subscribe((state) => sceneView.sync(state));
 sceneView.sync(store.state);
 
+const vrPanel = new VRPanel();
+vrPanel.object.visible = false; // shown on entering VR
+scene.add(vrPanel.object);
+const xrInput = new XRInput({ renderer, scene, store, sceneView, panel: vrPanel });
+
 /** Point the desktop camera at everything that is shown. */
 function frameAll(): void {
   const box = new THREE.Box3().setFromObject(sceneView.workspace);
@@ -60,14 +69,38 @@ window.addEventListener("resize", () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
-  if (!renderer.xr.isPresenting) controls.update();
+  const dt = Math.min(clock.getDelta(), 0.1);
+  if (renderer.xr.isPresenting) xrInput.update(dt);
+  else controls.update();
   renderer.render(scene, camera);
 });
+
+function mountVRPanel(samples: SampleInfo[]): void {
+  let sampleIndex = 0;
+  const refresh = () =>
+    vrPanel.setContent(
+      vrPanelContent(store.state, {
+        store,
+        sceneView,
+        samples,
+        sampleIndex,
+        setSampleIndex: (i) => {
+          sampleIndex = i;
+          refresh();
+        },
+        addSample: (file) => void loadSample(file).then((seq) => addSequenceAsPlot({ store, newPlotId }, seq)),
+      }),
+    );
+  store.subscribe(refresh);
+  refresh();
+}
 
 async function start(): Promise<void> {
   const { mode, detail } = await detectMode();
   mountPanel(document.getElementById("panel")!, { store, sceneView, mode, modeDetail: detail, newPlotId, onFrameAll: frameAll });
+  mountVRPanel(await listSamples().catch(() => []));
 
   // Opening demo: the same progression in two keys, stacked for comparison.
   for (const file of ["ii_v_i_c.json", "ii_v_i_eb.json"]) {

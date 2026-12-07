@@ -16,6 +16,8 @@ export class SceneView {
   /** The workspace: parent of all plots; grabbing/scaling "everything" moves this. */
   readonly workspace = new THREE.Group();
   readonly #views = new Map<PlotId, PlotView>();
+  #selection = new Set<PlotId>();
+  #hover = new Set<PlotId>();
 
   constructor() {
     this.workspace.name = "workspace";
@@ -23,6 +25,22 @@ export class SceneView {
 
   get views(): ReadonlyMap<PlotId, PlotView> {
     return this.#views;
+  }
+
+  /** Objects that pointers can hit; map a hit back with plotIdOf. */
+  get pickTargets(): THREE.Object3D[] {
+    return [...this.#views.values()].map((v) => v.pickTarget);
+  }
+
+  plotIdOf(obj: THREE.Object3D): PlotId | null {
+    const id: unknown = obj.userData.plotId;
+    return typeof id === "string" && this.#views.has(id) ? id : null;
+  }
+
+  /** Plots currently pointed at by this viewer (local UI, not shared state). */
+  setHover(ids: Iterable<PlotId>): void {
+    this.#hover = new Set(ids);
+    this.#applyHighlights();
   }
 
   sync(state: SceneState): void {
@@ -56,6 +74,12 @@ export class SceneView {
       const placement = placements[id];
       if (placement) applyTransform(view.root, placement);
     }
+    this.#selection = new Set(state.selection);
+    this.#applyHighlights();
+  }
+
+  #applyHighlights(): void {
+    for (const [id, view] of this.#views) view.setHighlight(this.#selection.has(id), this.#hover.has(id));
   }
 
   dispose(): void {

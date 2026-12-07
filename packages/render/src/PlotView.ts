@@ -20,6 +20,10 @@ import { makeLabel } from "./labels";
 const POINT_RADIUS = 0.045;
 const THREAD_RADIUS = 0.014;
 const CIRCLE_SEGMENTS = 96;
+/** Margin of the pick/highlight box around the cylinder. */
+const BOX_MARGIN = 0.3;
+const SELECTED_COLOR = 0xffffff;
+const HOVER_COLOR = 0x8fa3c7;
 
 const v3 = (p: Point3) => new THREE.Vector3(p[0], p[1], p[2]);
 
@@ -29,6 +33,9 @@ export class PlotView {
   /** Rotates about the time axis (plot spin). Labels stay outside it so they remain upright. */
   readonly #spinGroup = new THREE.Group();
   readonly #labelGroup = new THREE.Group();
+  /** Invisible box that rays and pointers hit; carries `userData.plotId`. */
+  readonly pickTarget: THREE.Mesh;
+  readonly #frame: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>;
 
   readonly geometry: PlotGeometry;
   #plot: PlotState;
@@ -40,6 +47,19 @@ export class PlotView {
     this.geometry = plotGeometry(sequence);
     this.root.name = `plot:${plot.id}`;
     this.root.add(this.#spinGroup, this.#labelGroup);
+
+    const length = plotLength(sequence.steps.length);
+    const r = CYLINDER_RADIUS + BOX_MARGIN;
+    const box = new THREE.BoxGeometry(length + 2 * BOX_MARGIN, 2 * r, 2 * r);
+    box.translate(length / 2, 0, 0);
+    this.pickTarget = new THREE.Mesh(box, new THREE.MeshBasicMaterial({ visible: false }));
+    this.pickTarget.name = "pick";
+    this.pickTarget.userData = { plotId: plot.id };
+    this.#frame = new THREE.LineSegments(new THREE.EdgesGeometry(box), new THREE.LineBasicMaterial({ transparent: true }));
+    this.#frame.name = "highlight";
+    this.#frame.visible = false;
+    this.root.add(this.pickTarget, this.#frame);
+
     this.#build(plot.display);
     this.setSpin(plot.spin);
   }
@@ -60,6 +80,13 @@ export class PlotView {
   update(next: PlotState): void {
     this.#plot = next;
     this.setSpin(next.spin);
+  }
+
+  /** Outline the plot: bright when selected, faint when pointed at. */
+  setHighlight(selected: boolean, hovered: boolean): void {
+    this.#frame.visible = selected || hovered;
+    this.#frame.material.color.setHex(selected ? SELECTED_COLOR : HOVER_COLOR);
+    this.#frame.material.opacity = selected ? (hovered ? 1 : 0.7) : 0.5;
   }
 
   setSpin(angle: number): void {

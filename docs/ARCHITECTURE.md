@@ -14,7 +14,7 @@ server/ (Python, FastAPI)
 packages/core      state, commands, reducer, store, layout, sequence format, palette
                    (no rendering imports — enforced by lint)
 packages/render    Three.js: PlotView (one per plot), SceneView (keeps views in step with state)
-packages/xr        (phase 5) WebXR input: controllers, hands, grab/scale, in-world panel
+packages/xr        WebXR input: controller/hand rays, grab/scale, in-world panel
 apps/viewer        Vite app composing the above; desktop panel; data sources
 ```
 
