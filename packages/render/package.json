@@ -1,0 +1,18 @@
+{
+  "name": "@pmd-xr/render",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PMD-XR Three.js scene construction: turns SceneState into 3D objects. No XR specifics.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@pmd-xr/core": "0.1.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
+  }
+}

@@ -1,0 +1,134 @@
+{
+  "format": "pmd-xr/sequence",
+  "version": 1,
+  "id": "ff127fc8b5b3",
+  "title": "C to C7",
+  "description": "",
+  "created": "2026-12-07T00:00:00+00:00",
+  "generator": {
+    "app": "pmd-xr-server",
+    "appVersion": "0.1.0",
+    "library": "tiv_pmd",
+    "libraryVersion": "2.0.0a1"
+  },
+  "options": {
+    "syntheticPhase": true,
+    "periodFix": false
+  },
+  "steps": [
+    {
+      "label": "C_maj",
+      "pcp": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root": 0,
+      "chordType": "maj",
+      "tiv": {
+        "mag": [
+          0.17255,
+          0.33333,
+          0.74536,
+          0.57735,
+          0.64395,
+          0.33333
+        ],
+        "phase": [
+          -2.35619,
+          0.0,
+          0.46365,
+          -1.5708,
+          0.7854,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "label": "C_dom7",
+      "pcp": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "root": 0,
+      "chordType": "dom7",
+      "tiv": {
+        "mag": [
+          0.12941,
+          0.25,
+          0.35355,
+          0.66144,
+          0.48296,
+          0.5
+        ],
+        "phase": [
+          1.309,
+          1.0472,
+          0.7854,
+          -1.76092,
+          0.2618,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": 0,
+      "to": 1,
+      "pmd": {
+        "mag": [
+          -0.04314,
+          -0.08333,
+          -0.39181,
+          0.08409,
+          -0.16099,
+          0.16667
+        ],
+        "phase": [
+          -2.618,
+          1.0472,
+          0.32175,
+          -0.19012,
+          -0.5236,
+          0.0
+        ]
+      }
+    }
+  ]
+}

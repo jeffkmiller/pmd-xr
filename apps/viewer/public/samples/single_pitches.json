@@ -1,0 +1,268 @@
+{
+  "format": "pmd-xr/sequence",
+  "version": 1,
+  "id": "d593ada84e59",
+  "title": "Single pitches C – D – E – C",
+  "description": "",
+  "created": "2026-12-07T00:00:00+00:00",
+  "generator": {
+    "app": "pmd-xr-server",
+    "appVersion": "0.1.0",
+    "library": "tiv_pmd",
+    "libraryVersion": "2.0.0a1"
+  },
+  "options": {
+    "syntheticPhase": true,
+    "periodFix": false
+  },
+  "steps": [
+    {
+      "label": "100000000000",
+      "pcp": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root": null,
+      "chordType": null,
+      "tiv": {
+        "mag": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "phase": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "label": "001000000000",
+      "pcp": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root": null,
+      "chordType": null,
+      "tiv": {
+        "mag": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "phase": [
+          -1.0472,
+          -2.0944,
+          3.14159,
+          2.0944,
+          1.0472,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "label": "000010000000",
+      "pcp": [
+        0,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root": null,
+      "chordType": null,
+      "tiv": {
+        "mag": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "phase": [
+          -2.0944,
+          2.0944,
+          0.0,
+          -2.0944,
+          2.0944,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "label": "100000000000",
+      "pcp": [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root": null,
+      "chordType": null,
+      "tiv": {
+        "mag": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "phase": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": 0,
+      "to": 1,
+      "pmd": {
+        "mag": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "phase": [
+          -1.0472,
+          -2.0944,
+          3.14159,
+          2.0944,
+          1.0472,
+          0.0
+        ]
+      }
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "pmd": {
+        "mag": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "phase": [
+          -1.0472,
+          -2.09439,
+          3.14159,
+          2.09439,
+          1.0472,
+          0.0
+        ]
+      }
+    },
+    {
+      "from": 2,
+      "to": 3,
+      "pmd": {
+        "mag": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "phase": [
+          2.0944,
+          -2.0944,
+          0.0,
+          2.0944,
+          -2.0944,
+          0.0
+        ]
+      }
+    }
+  ]
+}

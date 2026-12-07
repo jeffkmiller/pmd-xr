@@ -1,0 +1,201 @@
+{
+  "format": "pmd-xr/sequence",
+  "version": 1,
+  "id": "9d30b9ce9e66",
+  "title": "C major scale – G7 – G major scale",
+  "description": "",
+  "created": "2026-12-07T00:00:00+00:00",
+  "generator": {
+    "app": "pmd-xr-server",
+    "appVersion": "0.1.0",
+    "library": "tiv_pmd",
+    "libraryVersion": "2.0.0a1"
+  },
+  "options": {
+    "syntheticPhase": true,
+    "periodFix": false
+  },
+  "steps": [
+    {
+      "label": "101011010101",
+      "pcp": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "root": null,
+      "chordType": null,
+      "tiv": {
+        "mag": [
+          0.03828,
+          0.14286,
+          0.14286,
+          0.14286,
+          0.53315,
+          0.14286
+        ],
+        "phase": [
+          -1.0472,
+          1.0472,
+          0.0,
+          2.0944,
+          1.0472,
+          3.14159
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "label": "G_dom7",
+      "pcp": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        0,
+        1
+      ],
+      "root": 7,
+      "chordType": "dom7",
+      "tiv": {
+        "mag": [
+          0.12941,
+          0.25,
+          0.35355,
+          0.66144,
+          0.48296,
+          0.5
+        ],
+        "phase": [
+          -2.35619,
+          0.0,
+          2.35619,
+          2.42787,
+          0.7854,
+          3.14159
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "label": "101010110101",
+      "pcp": [
+        1,
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+        1,
+        0,
+        1,
+        0,
+        1
+      ],
+      "root": null,
+      "chordType": null,
+      "tiv": {
+        "mag": [
+          0.03828,
+          0.14286,
+          0.14286,
+          0.14286,
+          0.53315,
+          0.14286
+        ],
+        "phase": [
+          1.5708,
+          0.0,
+          1.5708,
+          0.0,
+          1.5708,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": 0,
+      "to": 1,
+      "pmd": {
+        "mag": [
+          0.09113,
+          0.10714,
+          0.21069,
+          0.51858,
+          -0.05019,
+          0.35714
+        ],
+        "phase": [
+          -1.30899,
+          -1.0472,
+          2.35619,
+          0.33347,
+          -0.2618,
+          0.0
+        ]
+      }
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "pmd": {
+        "mag": [
+          -0.09113,
+          -0.10714,
+          -0.21069,
+          -0.51858,
+          0.05019,
+          -0.35714
+        ],
+        "phase": [
+          -2.3562,
+          0.0,
+          -0.78539,
+          -2.42787,
+          0.7854,
+          3.14159
+        ]
+      }
+    }
+  ]
+}

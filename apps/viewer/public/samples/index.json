@@ -1,0 +1,79 @@
+{
+  "samples": [
+    {
+      "file": "jazz_prog_1.json",
+      "title": "Jazz progression 1",
+      "steps": 10
+    },
+    {
+      "file": "blues_c.json",
+      "title": "Blues in C (fragment)",
+      "steps": 6
+    },
+    {
+      "file": "dominants_c.json",
+      "title": "Dominants and tritone substitution in C",
+      "steps": 5
+    },
+    {
+      "file": "diatonic_triads_c.json",
+      "title": "Diatonic triads of C major",
+      "steps": 8
+    },
+    {
+      "file": "all_types_c.json",
+      "title": "All chord types on C",
+      "steps": 10
+    },
+    {
+      "file": "major_transpositions.json",
+      "title": "C major through 12 transpositions",
+      "steps": 13
+    },
+    {
+      "file": "riemannian_c.json",
+      "title": "Riemannian transforms around C major",
+      "steps": 13
+    },
+    {
+      "file": "riemannian_db.json",
+      "title": "Riemannian transforms around Db major",
+      "steps": 13
+    },
+    {
+      "file": "ii_v_i_c.json",
+      "title": "ii\u2013V\u2013I in C",
+      "steps": 3
+    },
+    {
+      "file": "ii_v_i_eb.json",
+      "title": "ii\u2013V\u2013I in Eb",
+      "steps": 3
+    },
+    {
+      "file": "c_c7.json",
+      "title": "C to C7",
+      "steps": 2
+    },
+    {
+      "file": "scale_gdom7_scale.json",
+      "title": "C major scale \u2013 G7 \u2013 G major scale",
+      "steps": 3
+    },
+    {
+      "file": "single_pitches.json",
+      "title": "Single pitches C \u2013 D \u2013 E \u2013 C",
+      "steps": 4
+    },
+    {
+      "file": "quinn_prototypes.json",
+      "title": "Quinn's prototypes (F1\u2013F6)",
+      "steps": 6
+    },
+    {
+      "file": "single_c_major.json",
+      "title": "C major (single TIV)",
+      "steps": 1
+    }
+  ]
+}

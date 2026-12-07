@@ -1,0 +1,11 @@
+{
+  "name": "@pmd-xr/core",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PMD-XR state, commands, layout and sequence format. No rendering dependencies.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

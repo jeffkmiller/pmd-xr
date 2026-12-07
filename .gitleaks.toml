@@ -1,0 +1,5 @@
+# gitleaks configuration: the full default rule set, used by the pre-commit hook and CI.
+title = "pmd-xr secret scanning"
+
+[extend]
+useDefault = true

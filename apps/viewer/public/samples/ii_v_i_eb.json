@@ -1,0 +1,201 @@
+{
+  "format": "pmd-xr/sequence",
+  "version": 1,
+  "id": "d51b706d52be",
+  "title": "ii–V–I in Eb",
+  "description": "",
+  "created": "2026-12-07T00:00:00+00:00",
+  "generator": {
+    "app": "pmd-xr-server",
+    "appVersion": "0.1.0",
+    "library": "tiv_pmd",
+    "libraryVersion": "2.0.0a1"
+  },
+  "options": {
+    "syntheticPhase": true,
+    "periodFix": false
+  },
+  "steps": [
+    {
+      "label": "F_min7",
+      "pcp": [
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      "root": 5,
+      "chordType": "min7",
+      "tiv": {
+        "mag": [
+          0.18301,
+          0.0,
+          0.5,
+          0.5,
+          0.68301,
+          0.0
+        ],
+        "phase": [
+          -2.0944,
+          0.0,
+          0.0,
+          1.0472,
+          -1.0472,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        true
+      ]
+    },
+    {
+      "label": "Bb_dom7",
+      "pcp": [
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        1,
+        0
+      ],
+      "root": 10,
+      "chordType": "dom7",
+      "tiv": {
+        "mag": [
+          0.12941,
+          0.25,
+          0.35355,
+          0.66144,
+          0.48296,
+          0.5
+        ],
+        "phase": [
+          2.35619,
+          3.14159,
+          -2.35619,
+          2.42787,
+          -0.7854,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "label": "Eb_maj7",
+      "pcp": [
+        0,
+        0,
+        1,
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0
+      ],
+      "root": 3,
+      "chordType": "maj7",
+      "tiv": {
+        "mag": [
+          0.12941,
+          0.43301,
+          0.70711,
+          0.25,
+          0.48296,
+          0.0
+        ],
+        "phase": [
+          -1.309,
+          -2.61799,
+          2.35619,
+          -2.0944,
+          -0.2618,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true
+      ]
+    }
+  ],
+  "transitions": [
+    {
+      "from": 0,
+      "to": 1,
+      "pmd": {
+        "mag": [
+          -0.0536,
+          0.25,
+          -0.14645,
+          0.16144,
+          -0.20005,
+          0.5
+        ],
+        "phase": [
+          -1.8326,
+          3.14159,
+          -2.35619,
+          1.38067,
+          0.2618,
+          0.0
+        ]
+      }
+    },
+    {
+      "from": 1,
+      "to": 2,
+      "pmd": {
+        "mag": [
+          0.0,
+          0.18301,
+          0.35356,
+          -0.41144,
+          0.0,
+          -0.5
+        ],
+        "phase": [
+          2.618,
+          0.52361,
+          -1.57081,
+          1.76092,
+          0.5236,
+          0.0
+        ]
+      }
+    }
+  ]
+}

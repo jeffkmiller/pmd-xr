@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pmd-xr-server"
+version = "0.1.0"
+description = "Server for PMD-XR: PMD/TIV computation (via tiv_pmd), session sync, and static hosting of the viewer"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Jeffrey K. Miller" }]
+dependencies = [
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+    "pydantic>=2.6",
+]
+# tiv_pmd is deliberately NOT listed: it is not published, so it is installed separately
+# from a local path (see docs/DEV_SETUP.md). Only pmd_server/bridge.py imports it.
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "httpx>=0.27"]
+
+[project.scripts]
+pmd-xr-export = "pmd_server.export:main"
+
+[tool.setuptools.packages.find]
+include = ["pmd_server*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

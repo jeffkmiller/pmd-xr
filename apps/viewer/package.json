@@ -1,0 +1,23 @@
+{
+  "name": "@pmd-xr/viewer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "PMD-XR viewer: runs in desktop browsers and in the Meta Quest browser (WebXR).",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "@pmd-xr/core": "0.1.0",
+    "@pmd-xr/render": "0.1.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "vite": "^8.4.1"
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "format": "pmd-xr/sequence",
+  "version": 1,
+  "id": "da7739d6575a",
+  "title": "C major (single TIV)",
+  "description": "",
+  "created": "2026-12-07T00:00:00+00:00",
+  "generator": {
+    "app": "pmd-xr-server",
+    "appVersion": "0.1.0",
+    "library": "tiv_pmd",
+    "libraryVersion": "2.0.0a1"
+  },
+  "options": {
+    "syntheticPhase": true,
+    "periodFix": false
+  },
+  "steps": [
+    {
+      "label": "C_maj",
+      "pcp": [
+        1,
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0
+      ],
+      "root": 0,
+      "chordType": "maj",
+      "tiv": {
+        "mag": [
+          0.17255,
+          0.33333,
+          0.74536,
+          0.57735,
+          0.64395,
+          0.33333
+        ],
+        "phase": [
+          -2.35619,
+          0.0,
+          0.46365,
+          -1.5708,
+          0.7854,
+          0.0
+        ]
+      },
+      "syntheticPhase": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "transitions": []
+}

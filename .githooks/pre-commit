@@ -1,0 +1,24 @@
+#!/bin/sh
+# Pre-commit secret guard. Fails closed: if the scanner is missing, the commit is blocked.
+# Installed automatically by `npm install` (root "prepare" script sets core.hooksPath).
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so secrets cannot be checked. Commit blocked."
+  echo "            See docs/SECURITY.md for installation."
+  exit 1
+fi
+
+# Block secret-bearing file types outright, even if they contain nothing recognisable.
+blocked=$(git diff --cached --name-only --diff-filter=ACMR | grep -Ei '(\.pem|\.key|\.crt|\.p12|\.pfx|\.token|(^|/)\.env(\.[^/]*)?)$' | grep -v '\.env\.example$')
+if [ -n "$blocked" ]; then
+  echo "pre-commit: refusing to commit files that commonly hold secrets:"
+  echo "$blocked" | sed 's/^/  /'
+  exit 1
+fi
+
+gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
+status=$?
+if [ $status -ne 0 ]; then
+  echo "pre-commit: possible secret detected (values redacted above). Commit blocked."
+  exit $status
+fi

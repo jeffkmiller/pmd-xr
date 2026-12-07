@@ -1,0 +1,79 @@
+/**
+ * Viewer entry point: wires store -> scene, desktop controls, and the WebXR entry button.
+ * Immersive VR is entered with the "Enter VR" button (Quest browser / WebXR emulator).
+ */
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { VRButton } from "three/examples/jsm/webxr/VRButton.js";
+import { Store, initialState } from "@pmd-xr/core";
+import { SceneView } from "@pmd-xr/render";
+import { detectMode, loadSample } from "./data";
+import { addSequenceAsPlot, mountPanel } from "./panel";
+
+const container = document.getElementById("app")!;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.xr.enabled = true;
+container.appendChild(renderer.domElement);
+document.body.appendChild(VRButton.createButton(renderer));
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0e1118);
+scene.add(new THREE.HemisphereLight(0xdfe6ff, 0x1a1d26, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.2);
+sun.position.set(2, 4, 3);
+scene.add(sun);
+
+const floor = new THREE.GridHelper(20, 40, 0x2c3445, 0x1b2130);
+scene.add(floor);
+
+const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.01, 100);
+camera.position.set(0, 1.6, 0.6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+const store = new Store(initialState());
+const sceneView = new SceneView();
+scene.add(sceneView.workspace);
+store.subscribe((state) => sceneView.sync(state));
+sceneView.sync(store.state);
+
+/** Point the desktop camera at everything that is shown. */
+function frameAll(): void {
+  const box = new THREE.Box3().setFromObject(sceneView.workspace);
+  if (box.isEmpty()) return;
+  const center = box.getCenter(new THREE.Vector3());
+  const size = box.getSize(new THREE.Vector3()).length();
+  controls.target.copy(center);
+  camera.position.set(center.x, center.y + size * 0.15, center.z + size * 1.1);
+  controls.update();
+}
+
+let plotCounter = 0;
+const newPlotId = () => `plot-${Date.now().toString(36)}-${(plotCounter++).toString(36)}`;
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+renderer.setAnimationLoop(() => {
+  if (!renderer.xr.isPresenting) controls.update();
+  renderer.render(scene, camera);
+});
+
+async function start(): Promise<void> {
+  const { mode, detail } = await detectMode();
+  mountPanel(document.getElementById("panel")!, { store, sceneView, mode, modeDetail: detail, newPlotId, onFrameAll: frameAll });
+
+  // Opening demo: the same progression in two keys, stacked for comparison.
+  for (const file of ["ii_v_i_c.json", "ii_v_i_eb.json"]) {
+    addSequenceAsPlot({ store, newPlotId }, await loadSample(file));
+  }
+  frameAll();
+}
+
+void start();
