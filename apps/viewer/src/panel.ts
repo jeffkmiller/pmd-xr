@@ -14,7 +14,20 @@ export interface PanelDeps {
   modeDetail: string;
   newPlotId: () => PlotId;
   onFrameAll: () => void;
+  /** Per-viewer preferences. */
+  prefs: { showValues: boolean };
 }
+
+/** Display toggles shown on both panels, with their labels. */
+export const DISPLAY_TOGGLES = [
+  ["shell", "shell"],
+  ["slices", "slices"],
+  ["axis", "axis"],
+  ["labels", "chord labels"],
+  ["title", "title"],
+  ["phaseGuides", "phase guides"],
+  ["pmdLabels", "PMD values"],
+] as const;
 
 /** Create an element, assign properties (e.g. textContent, onclick, checked), append children. */
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: Record<string, unknown> = {}, ...children: (Node | string)[]): HTMLElementTagNameMap[K] {
@@ -128,11 +141,14 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): void {
       }),
     );
 
-    const toggles = (["shell", "slices", "axis", "labels"] as const).map((key) => {
-      const box = el("input", { type: "checkbox", checked: first?.display[key] ?? true });
+    const toggles = DISPLAY_TOGGLES.map(([key, name]) => {
+      const box = el("input", { type: "checkbox", checked: first?.display[key] ?? false });
       box.onchange = () => store.dispatch({ type: "plot/setDisplay", plotIds: targets, display: { [key]: box.checked } });
-      return el("label", {}, box, key);
+      return el("label", {}, box, name);
     });
+    const values = el("input", { type: "checkbox", checked: deps.prefs.showValues });
+    values.onchange = () => (deps.prefs.showValues = values.checked);
+    toggles.push(el("label", { title: "Show the values of the node or arc under the pointer" }, values, "pointer values"));
 
     const radial = el("select", {}, ...[0, 2, 3, 4, 5, 6, 8, 9, 12].map((n) => el("option", { value: String(n), textContent: n ? `${n} (${360 / n}°)` : "none" })));
     radial.value = String(first?.display.radialDivisions ?? 12);
@@ -156,7 +172,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): void {
       chips,
       el("div", { className: "chips" }, ...toggles),
       el("div", { className: "row" }, "Radial lines", radial),
-      el("div", { className: "row" }, "Spin", spin),
+      el("div", { className: "row" }, "Roll", spin),
       ...warnings.map((w) => el("div", { className: "warn", textContent: w })),
     );
   };

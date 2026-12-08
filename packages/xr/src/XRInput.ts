@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { XRControllerModelFactory } from "three/examples/jsm/webxr/XRControllerModelFactory.js";
 import { XRHandModelFactory } from "three/examples/jsm/webxr/XRHandModelFactory.js";
 import { CYLINDER_RADIUS, plotLength, type PlotId, type Store } from "@pmd-xr/core";
-import type { SceneView } from "@pmd-xr/render";
+import { Tooltip, type SceneView } from "@pmd-xr/render";
 import { OneHandGrab, RayGrab, TwoHandGrab, heading, toParentTransform, type PointerPose } from "./grab";
 import type { VRPanel } from "./VRPanel";
 
@@ -72,12 +72,15 @@ export interface XRInputOptions {
   store: Store;
   sceneView: SceneView;
   panel: VRPanel;
+  /** Whether pointing at a node or arc shows its values (a per-viewer preference). */
+  showValues: () => boolean;
 }
 
 export class XRInput {
   readonly #opts: XRInputOptions;
   readonly #pointers: Pointer[] = [];
   readonly #raycaster = new THREE.Raycaster();
+  readonly #tooltips: Tooltip[] = [];
   /** Active grab per target; restarted whenever the number of hands holding it changes. */
   readonly #grabs = new Map<Target, RayGrab | TwoHandGrab>();
   #placePanel = false;
@@ -93,6 +96,9 @@ export class XRInput {
       const pointer = this.#makePointer(controller);
       this.#pointers.push(pointer);
       scene.add(controller, pointer.cursor);
+      const tooltip = new Tooltip();
+      this.#tooltips.push(tooltip);
+      scene.add(tooltip.object);
 
       controller.addEventListener("connected", (e) => {
         pointer.source = e.data ?? null;
@@ -124,6 +130,7 @@ export class XRInput {
       opts.panel.object.visible = false;
       for (const p of this.#pointers) this.#release(p);
       opts.sceneView.setHover([]);
+      for (const t of this.#tooltips) t.hide();
     });
   }
 
@@ -138,11 +145,16 @@ export class XRInput {
 
     const hovered = new Set<PlotId>();
     let panelHover: string | null = null;
-    for (const p of this.#pointers) {
+    const head = this.#viewer().head;
+    sceneView.updateForViewer(head);
+    for (const [i, p] of this.#pointers.entries()) {
+      const tooltip = this.#tooltips[i]!;
       if (!p.source) {
         p.ray.visible = p.cursor.visible = false;
+        tooltip.hide();
         continue;
       }
+      this.#showValues(p, tooltip, head);
       p.ray.visible = true;
       if (!p.grab) p.hit = this.#raycast(p);
       const hit = p.grab ? null : p.hit;
@@ -162,6 +174,18 @@ export class XRInput {
     for (const target of this.#grabs.keys()) this.#moveTarget(target);
     sceneView.setHover(hovered);
     panel.setHover(panelHover);
+  }
+
+  /** Read-out of the node or arc this pointer points at (not while holding, or on the panel). */
+  #showValues(p: Pointer, tooltip: Tooltip, head: THREE.Vector3): void {
+    if (!this.#opts.showValues() || p.grab || p.hit?.kind === "panel") {
+      tooltip.hide();
+      return;
+    }
+    this.#raycaster.setFromXRController(p.controller);
+    const found = this.#opts.sceneView.pointAt(this.#raycaster.ray, 0.02);
+    if (found) tooltip.show(found.text, found.point, head);
+    else tooltip.hide();
   }
 
   /** Put the panel in front of the viewer, a little low and to the left, facing them. */
