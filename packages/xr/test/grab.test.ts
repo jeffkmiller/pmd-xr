@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { MAX_WORKSPACE_SCALE, OneHandGrab, TwoHandGrab, toParentTransform } from "../src/grab";
+import { MAX_WORKSPACE_SCALE, OneHandGrab, RAY_GRAB, RayGrab, TwoHandGrab, rollOf, toParentTransform, type PointerPose } from "../src/grab";
 
 const v = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const pos = (m: THREE.Matrix4) => new THREE.Vector3().setFromMatrixPosition(m);
@@ -46,5 +46,54 @@ describe("toParentTransform", () => {
     const t = toParentTransform(new THREE.Matrix4().makeTranslation(3, 0, 0), parent);
     expect(t.position).toEqual([1, 0, 0]);
     expect(t.scale).toBeCloseTo(0.5);
+  });
+});
+
+describe("RayGrab", () => {
+  const head = v(0, 1.6, 0);
+  // Hand 0.4 m in front of the head pointing straight ahead (-z); object 2 m down the ray.
+  const pose = (z: number, twist = 0, yawTurn = 0): PointerPose => {
+    const q = new THREE.Quaternion().setFromAxisAngle(v(0, 1, 0), yawTurn).multiply(new THREE.Quaternion().setFromAxisAngle(v(0, 0, -1), twist));
+    return { origin: v(0, 1.4, z), quaternion: q, direction: v(0, 0, -1).applyQuaternion(q) };
+  };
+  const object0 = new THREE.Matrix4().makeTranslation(0, 1.4, -2.4);
+
+  it("holds still when the hand does not move", () => {
+    const grab = new RayGrab(pose(-0.4), head, 2, object0);
+    expectClose(grab.objectWorld(pose(-0.4), head).elements, object0.elements);
+  });
+
+  it("pulls the object in, amplified, as the hand comes towards the head", () => {
+    const grab = new RayGrab(pose(-0.4), head, 2, object0);
+    const z = pos(grab.objectWorld(pose(-0.3), head)).z;
+    // Hand moved 0.1 m; reach shortened by ~0.1 m, so the hold point moves 0.1 + gain * 0.1.
+    expect(z).toBeCloseTo(-2.4 + 0.1 + RAY_GRAB.reachGain * (v(0, 1.4, -0.3).distanceTo(head) - v(0, 1.4, -0.4).distanceTo(head)) * -1, 5);
+    expect(grab.distance).toBeLessThan(2);
+  });
+
+  it("never holds the object behind the hand", () => {
+    const grab = new RayGrab(pose(-0.4), head, 0.5, object0);
+    grab.objectWorld(pose(-0.05), head);
+    expect(grab.distance).toBe(0);
+  });
+
+  it("turns the object about the vertical when the wrist twists", () => {
+    const grab = new RayGrab(pose(-0.4), head, 2, object0);
+    const t = toParentTransform(grab.objectWorld(pose(-0.4, 0.4), head), new THREE.Matrix4());
+    expect(t.position[2]).toBeCloseTo(-2.4);
+    expect(new THREE.Euler().setFromQuaternion(new THREE.Quaternion(...t.rotation)).y).toBeCloseTo(-RAY_GRAB.twistGain * 0.4);
+  });
+
+  it("pushes the object away with the thumbstick", () => {
+    const grab = new RayGrab(pose(-0.4), head, 2, object0);
+    grab.stick(0, -1, 0.5);
+    grab.objectWorld(pose(-0.4), head);
+    expect(grab.distance).toBeCloseTo(2 * (1 + RAY_GRAB.pushRate * 0.5));
+  });
+});
+
+describe("rollOf", () => {
+  it("is positive for a clockwise twist as seen by the holder", () => {
+    expect(rollOf(new THREE.Quaternion().setFromAxisAngle(v(0, 0, -1), 0.3))).toBeCloseTo(0.3);
   });
 });

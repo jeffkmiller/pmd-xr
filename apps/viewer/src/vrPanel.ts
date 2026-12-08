@@ -15,6 +15,8 @@ export interface VRPanelDeps {
   sampleIndex: number;
   setSampleIndex: (i: number) => void;
   addSample: (file: string) => void;
+  /** Bring plots to the viewer: in front of them, or enlarged around them. */
+  placeForViewer: (plotIds: PlotId[], mode: "front" | "inside") => void;
 }
 
 const SPIN_STEP = Math.PI / 12; // 15°
@@ -115,6 +117,13 @@ export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelConte
   rows.push({
     kind: "buttons",
     buttons: [
+      { id: "bring-front", label: "Bring in front of me", onPress: () => deps.placeForViewer(targets, "front") },
+      { id: "bring-inside", label: "Put me inside", onPress: () => deps.placeForViewer(targets.slice(0, 1), "inside") },
+    ],
+  });
+  rows.push({
+    kind: "buttons",
+    buttons: [
       {
         id: "restack",
         label: `Re-arrange moved plots${moved.length ? ` (${moved.length})` : ""}`,
@@ -133,7 +142,7 @@ export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelConte
   rows.push({ kind: "heading", text: "How to" });
   rows.push({
     kind: "text",
-    text: "Point and pull the trigger (or pinch): drag a plot to move it, tap it to select it. Trigger or grip on empty space moves everything; grab with both hands to scale and turn. Thumbstick: spin. B or Y: bring this panel to you.",
+    text: "Point at a plot and hold the trigger or grip (or pinch) to hold it; tap to select it. Holding empty space moves everything. While holding: move your hand towards or away from you to pull it in or push it away; twist your wrist or use the thumbstick to turn it; thumbstick forward/back also pushes and pulls. Hold with both hands to scale and turn. Thumbstick (not holding): spin. B or Y: bring this panel to you.",
   });
 
   return { title: "PMD-XR", rows };
