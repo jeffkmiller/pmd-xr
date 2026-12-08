@@ -3,7 +3,7 @@
  * SceneState and only dispatches commands. Controls act on the selected plots, or on all
  * plots when none are selected.
  */
-import { COMPONENT_COLORS, COMPONENT_NAMES, initialState, type PlotId, type SceneState, type Store } from "@pmd-xr/core";
+import { COMPONENT_COLORS, COMPONENT_NAMES, computePlacements, initialState, turnAboutMiddle, type PlotId, type SceneState, type Store } from "@pmd-xr/core";
 import type { SceneView } from "@pmd-xr/render";
 import type { PanelContent, PanelRow } from "@pmd-xr/xr";
 import type { SampleInfo } from "./data";
@@ -20,6 +20,7 @@ export interface VRPanelDeps {
 }
 
 const SPIN_STEP = Math.PI / 12; // 15°
+const RADIAL_OPTIONS = [0, 2, 3, 4, 6, 8, 12];
 
 export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelContent {
   const { store } = deps;
@@ -89,6 +90,35 @@ export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelConte
       return { id: key, label: key, active: on, onPress: () => dispatch({ type: "plot/setDisplay", plotIds: targets, display: { [key]: !on } }) };
     }),
   });
+  const radial = first?.display.radialDivisions ?? 12;
+  rows.push({ kind: "heading", text: `Radial lines per slice — ${radial ? `${radial} (${+(360 / radial).toFixed(1)}°)` : "none"}` });
+  rows.push({
+    kind: "buttons",
+    buttons: RADIAL_OPTIONS.map((n) => ({
+      id: `radial-${n}`,
+      label: n ? String(n) : "none",
+      weight: n ? 1 : 1.5,
+      active: radial === n,
+      onPress: () => dispatch({ type: "plot/setDisplay", plotIds: targets, display: { radialDivisions: n } }),
+    })),
+  });
+  const turnBy = (angle: number) => () => {
+    const s = store.state;
+    const placements = computePlacements(s);
+    for (const id of targets) {
+      const plot = s.plots[id];
+      const steps = plot && s.sequences[plot.sequenceId]?.steps.length;
+      const current = placements[id];
+      if (steps && current) dispatch({ type: "plot/setPlacement", plotId: id, placement: turnAboutMiddle(current, steps, angle) });
+    }
+  };
+  rows.push({
+    kind: "buttons",
+    buttons: [
+      { id: "turn-left", label: "Turn left 15°", onPress: turnBy(SPIN_STEP) },
+      { id: "turn-right", label: "Turn right 15°", onPress: turnBy(-SPIN_STEP) },
+    ],
+  });
   const spinBy = (delta: number | null) => () => {
     for (const id of targets) {
       const plot = store.state.plots[id];
@@ -98,9 +128,9 @@ export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelConte
   rows.push({
     kind: "buttons",
     buttons: [
-      { id: "spin-minus", label: "Spin −15°", onPress: spinBy(-SPIN_STEP) },
-      { id: "spin-zero", label: "Spin 0°", onPress: spinBy(null) },
-      { id: "spin-plus", label: "Spin +15°", onPress: spinBy(SPIN_STEP) },
+      { id: "spin-minus", label: "Roll −15°", onPress: spinBy(-SPIN_STEP) },
+      { id: "spin-zero", label: "Roll 0°", onPress: spinBy(null) },
+      { id: "spin-plus", label: "Roll +15°", onPress: spinBy(SPIN_STEP) },
     ],
   });
 
@@ -142,7 +172,7 @@ export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelConte
   rows.push({ kind: "heading", text: "How to" });
   rows.push({
     kind: "text",
-    text: "Point at a plot and hold the trigger or grip (or pinch) to hold it; tap to select it. Holding empty space moves everything. While holding: move your hand towards or away from you to pull it in or push it away; twist your wrist or use the thumbstick to turn it; thumbstick forward/back also pushes and pulls. Hold with both hands to scale and turn. Thumbstick (not holding): spin. B or Y: bring this panel to you.",
+    text: "Point at a plot and hold the trigger or grip (or pinch) to hold it; tap to select it. Holding empty space moves everything. While holding: move your hand towards or away from you to pull it in or push it away; twist your wrist or use the thumbstick to turn it about its middle; thumbstick forward/back also pushes and pulls. Hold with both hands to scale and turn. Thumbstick (not holding): roll about the time axis. B or Y: bring this panel to you.",
   });
 
   return { title: "PMD-XR", rows };

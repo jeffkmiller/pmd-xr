@@ -52,11 +52,11 @@ Re-run `./scripts/make-cert.sh` if the laptop's network address changes.
 - on a plot: hold it (a quick tap selects it); on empty space: hold everything;
 - while holding: move your hand towards/away from you to pull it in or push it away
   (amplified, so it can come right up to you), twist your wrist or push the thumbstick
-  left/right to turn it, thumbstick forward/back to push/pull;
+  left/right to turn it about its middle (it stays in place), thumbstick forward/back to push/pull;
 - hold the same thing with both hands to scale and turn it.
 
 The floating panel (B or Y brings it to you; drag its title bar to move it) has the display
-controls plus "Bring in front of me" and "Put me inside" (enlarges the plot around you).
+controls (including radial lines per slice and turning plots about their middle) plus "Bring in front of me" and "Put me inside" (enlarges the plot around you); the panel then moves aside.
 Thumbstick left/right when not holding anything spins the plots about their time axis.
 Hand and controller models are fetched from the WebXR input-profiles CDN, so they need an
 internet connection (pointing rays work without one).
