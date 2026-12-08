@@ -3,7 +3,7 @@
  * exactly like every other input. Controls act on the selected plots (or on all plots
  * when none are selected), so they work for any number of plots.
  */
-import { COMPONENT_COLORS, COMPONENT_NAMES, type PlotId, type SceneState, type SequenceFile, type Store } from "@pmd-xr/core";
+import { COMPONENT_COLORS, COMPONENT_NAMES, type PhaseUnit, type PlotId, type SceneState, type SequenceFile, type Store } from "@pmd-xr/core";
 import type { SceneView } from "@pmd-xr/render";
 import { computeSequence, listSamples, loadSample, openLocalFile, type Mode } from "./data";
 
@@ -154,6 +154,16 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): void {
     radial.value = String(first?.display.radialDivisions ?? 12);
     radial.onchange = () => store.dispatch({ type: "plot/setDisplay", plotIds: targets, display: { radialDivisions: Number(radial.value) } });
 
+    const unit = el(
+      "select",
+      {},
+      el("option", { value: "rad", textContent: "radians" }),
+      el("option", { value: "deg", textContent: "degrees" }),
+      el("option", { value: "pi", textContent: "multiples of π" }),
+    );
+    unit.value = first?.display.phaseUnit ?? "rad";
+    unit.onchange = () => store.dispatch({ type: "plot/setDisplay", plotIds: targets, display: { phaseUnit: unit.value as PhaseUnit } });
+
     const spin = el("input", { type: "range", min: "-180", max: "180", step: "1", value: String(Math.round(((first?.spin ?? 0) * 180) / Math.PI)) });
     spin.oninput = () => store.dispatch({ type: "plot/setSpin", plotIds: targets, spin: (Number(spin.value) * Math.PI) / 180 });
 
@@ -172,6 +182,7 @@ export function mountPanel(root: HTMLElement, deps: PanelDeps): void {
       chips,
       el("div", { className: "chips" }, ...toggles),
       el("div", { className: "row" }, "Radial lines", radial),
+      el("div", { className: "row" }, "Phase unit", unit),
       el("div", { className: "row" }, "Roll", spin),
       ...warnings.map((w) => el("div", { className: "warn", textContent: w })),
     );

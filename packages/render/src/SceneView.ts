@@ -43,7 +43,7 @@ export class SceneView {
     let best: { plotId: PlotId; text: string; point: THREE.Vector3; along: number } | null = null;
     for (const [plotId, view] of this.#views) {
       const hit = view.nearestFeature(ray, maxDistance);
-      if (hit && (!best || hit.along < best.along)) best = { plotId, text: describeFeature(view.sequence, hit.feature), point: hit.point, along: hit.along };
+      if (hit && (!best || hit.along < best.along)) best = { plotId, text: describeFeature(view.sequence, hit.feature, view.plot.display.phaseUnit), point: hit.point, along: hit.along };
     }
     return best;
   }

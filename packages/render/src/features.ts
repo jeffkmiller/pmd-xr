@@ -2,7 +2,7 @@
  * Pointable features of a plot (TIV component points and PMD arcs) and their value text.
  */
 import * as THREE from "three";
-import type { SequenceFile } from "@pmd-xr/core";
+import type { PhaseUnit, SequenceFile } from "@pmd-xr/core";
 import { makeLabel } from "./labels";
 
 export type Feature =
@@ -11,30 +11,33 @@ export type Feature =
 
 const signed = (x: number, dp: number) => `${x >= 0 ? "+" : "−"}${Math.abs(x).toFixed(dp)}`;
 
-/** Phase in radians, also as a multiple of π. */
-export function formatPhase(rad: number, sign = false): string {
-  const r = sign ? signed(rad, 3) : rad.toFixed(3).replace("-", "−");
-  const pi = rad / Math.PI;
-  return `${r} rad (${sign ? signed(pi, 3) : pi.toFixed(3).replace("-", "−")}π)`;
+const unsigned = (x: number, dp: number) => x.toFixed(dp).replace("-", "−");
+
+/** A phase (given in radians) in the chosen unit. */
+export function formatPhase(rad: number, unit: PhaseUnit, sign = false): string {
+  const num = sign ? signed : unsigned;
+  if (unit === "deg") return `${num((rad * 180) / Math.PI, 1)}°`;
+  if (unit === "pi") return `${num(rad / Math.PI, 3)}π`;
+  return `${num(rad, 3)} rad`;
 }
 
 /** Short Δm / Δφ text for a PMD arc label. */
-export function pmdLabelText(dm: number, dp: number): string {
-  return `Δm ${signed(dm, 3)}  Δφ ${signed(dp, 3)}`;
+export function pmdLabelText(dm: number, dp: number, unit: PhaseUnit): string {
+  return `Δm ${signed(dm, 3)}  Δφ ${formatPhase(dp, unit, true)}`;
 }
 
-export function describeFeature(seq: SequenceFile, f: Feature): string {
+export function describeFeature(seq: SequenceFile, f: Feature, unit: PhaseUnit): string {
   const k = f.component;
   if (f.kind === "node") {
     const step = seq.steps[f.step]!;
     const synthetic = step.syntheticPhase[k] ? " (synthetic)" : "";
-    return `${step.label} · F${k + 1}\nmagnitude ${step.tiv.mag[k]!.toFixed(3)}\nphase ${formatPhase(step.tiv.phase[k]!)}${synthetic}`;
+    return `${step.label} · F${k + 1}\nmagnitude ${step.tiv.mag[k]!.toFixed(3)}\nphase ${formatPhase(step.tiv.phase[k]!, unit)}${synthetic}`;
   }
   const t = seq.transitions[f.transition]!;
   const from = seq.steps[t.from]!.label;
   const to = seq.steps[t.to]!.label;
   const adj = seq.options.periodFix ? " (period-adjusted)" : "";
-  return `${from} → ${to} · F${k + 1} PMD\nΔ magnitude ${signed(t.pmd.mag[k]!, 3)}\nΔ phase ${formatPhase(t.pmd.phase[k]!, true)}${adj}`;
+  return `${from} → ${to} · F${k + 1} PMD\nΔ magnitude ${signed(t.pmd.mag[k]!, 3)}\nΔ phase ${formatPhase(t.pmd.phase[k]!, unit, true)}${adj}`;
 }
 
 /** A value read-out that floats by the pointer, drawn over everything, at a constant apparent size. */
