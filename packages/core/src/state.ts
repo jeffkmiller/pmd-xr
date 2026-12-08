@@ -17,6 +17,9 @@ export interface Transform {
 
 export const IDENTITY: Transform = { position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 };
 
+/** How phases are written: radians, degrees, or multiples of π. */
+export type PhaseUnit = "rad" | "deg" | "pi";
+
 /** What a plot draws. Every plot has its own copy, so plots can be styled independently. */
 export interface PlotDisplay {
   /** Visibility of components F1..F6. */
@@ -34,6 +37,8 @@ export interface PlotDisplay {
   phaseGuides: boolean;
   /** Δmagnitude / Δphase label on every PMD arc. */
   pmdLabels: boolean;
+  /** Unit for every phase shown as text (labels, guides, pointer read-outs). */
+  phaseUnit: PhaseUnit;
 }
 
 export const DEFAULT_DISPLAY: PlotDisplay = {
@@ -46,6 +51,7 @@ export const DEFAULT_DISPLAY: PlotDisplay = {
   radialDivisions: 12,
   phaseGuides: true,
   pmdLabels: false,
+  phaseUnit: "rad",
 };
 
 export interface PlotState {

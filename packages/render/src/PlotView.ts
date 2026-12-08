@@ -15,7 +15,7 @@ import {
   type SequenceFile,
 } from "@pmd-xr/core";
 import { plotGeometry, type PlotGeometry, type Point3 } from "./geometry";
-import { pmdLabelText, type Feature } from "./features";
+import { formatPhase, pmdLabelText, type Feature } from "./features";
 import { makeLabel } from "./labels";
 
 const POINT_RADIUS = 0.045;
@@ -28,13 +28,9 @@ const HOVER_COLOR = 0x8fa3c7;
 const ZERO_LINE_COLOR = 0xffffff;
 const QUARTER_LINE_COLOR = 0xa8b4cc;
 const GUIDE_LABEL_COLOR = "#c9d2e3";
-/** Phase guide labels (0, π/2, π, −π/2) at these angles. */
-const QUARTERS: [number, string][] = [
-  [0, "0"],
-  [Math.PI / 2, "π/2"],
-  [Math.PI, "π"],
-  [-Math.PI / 2, "−π/2"],
-];
+/** Phase guides at the quarter turns, labelled in the plot's phase unit. */
+const QUARTERS = [0, Math.PI / 2, Math.PI, -Math.PI / 2];
+const QUARTER_PI_TEXT = ["0", "π/2", "π", "−π/2"];
 
 const v3 = (p: Point3) => new THREE.Vector3(p[0], p[1], p[2]);
 
@@ -125,7 +121,7 @@ export class PlotView {
     if (display.shell && steps > 1) this.#spinGroup.add(this.#shell(length));
     if (display.axis) this.#spinGroup.add(this.#axis(length));
     if (display.slices) this.#spinGroup.add(this.#slices(steps, display.radialDivisions, display.phaseGuides));
-    if (display.phaseGuides) this.#spinGroup.add(this.#phaseGuides(steps));
+    if (display.phaseGuides) this.#spinGroup.add(this.#phaseGuides(steps, display));
 
     for (let k = 0; k < COMPONENT_COUNT; k++) {
       if (!display.components[k]) continue;
@@ -223,7 +219,7 @@ export class PlotView {
   }
 
   /** Bright 0 rad line, lighter quarter-turn lines, magnitude ticks, and labels at the first slice. */
-  #phaseGuides(steps: number): THREE.Object3D {
+  #phaseGuides(steps: number, display: PlotDisplay): THREE.Object3D {
     const group = new THREE.Group();
     group.name = "phase-guides";
     const zero: number[] = [];
@@ -233,7 +229,7 @@ export class PlotView {
       const x = i * STEP_SPACING;
       zero.push(x, 0, 0, x, 0, CYLINDER_RADIUS * 1.08);
       for (const m of [0.25, 0.5, 0.75]) zero.push(x, -tick, m, x, tick, m);
-      for (const [a] of QUARTERS.slice(1)) quarters.push(x, 0, 0, x, Math.sin(a) * CYLINDER_RADIUS, Math.cos(a) * CYLINDER_RADIUS);
+      for (const a of QUARTERS.slice(1)) quarters.push(x, 0, 0, x, Math.sin(a) * CYLINDER_RADIUS, Math.cos(a) * CYLINDER_RADIUS);
     }
     const lines = (verts: number[], color: number) => {
       const geom = new THREE.BufferGeometry();
@@ -241,11 +237,12 @@ export class PlotView {
       return new THREE.LineSegments(geom, new THREE.LineBasicMaterial({ color }));
     };
     group.add(lines(zero, ZERO_LINE_COLOR), lines(quarters, QUARTER_LINE_COLOR));
-    for (const [a, text] of QUARTERS) {
+    QUARTERS.forEach((a, i) => {
+      const text = display.phaseUnit === "pi" ? QUARTER_PI_TEXT[i]! : formatPhase(a, display.phaseUnit).replace(/\.0+(?=\D|$)/, "");
       const label = makeLabel(text, { height: 0.13, color: GUIDE_LABEL_COLOR });
       label.position.set(-0.12, Math.sin(a) * 1.12, Math.cos(a) * 1.12);
       group.add(label);
-    }
+    });
     const half = makeLabel("m 0.5", { height: 0.09, color: GUIDE_LABEL_COLOR });
     half.position.set(-0.12, -0.08, 0.5);
     group.add(half);
@@ -261,7 +258,7 @@ export class PlotView {
         if (!display.components[k]) continue;
         const arc = this.geometry.arcs[k]![j]!;
         const mid = v3(arc.points[Math.floor(arc.points.length / 2)]!);
-        const label = makeLabel(pmdLabelText(t.pmd.mag[k]!, t.pmd.phase[k]!), { height: 0.075, color: COMPONENT_COLORS[k], background: "rgba(14,17,24,0.6)" });
+        const label = makeLabel(pmdLabelText(t.pmd.mag[k]!, t.pmd.phase[k]!, display.phaseUnit), { height: 0.075, color: COMPONENT_COLORS[k], background: "rgba(14,17,24,0.6)" });
         label.position.set(mid.x, mid.y + 0.06, mid.z);
         group.add(label);
       }

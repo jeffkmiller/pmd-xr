@@ -107,6 +107,18 @@ export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelConte
       onPress: () => dispatch({ type: "plot/setDisplay", plotIds: targets, display: { radialDivisions: n } }),
     })),
   });
+  const unit = first?.display.phaseUnit ?? "rad";
+  rows.push({ kind: "heading", text: "Phase unit" });
+  rows.push({
+    kind: "buttons",
+    buttons: (
+      [
+        ["rad", "radians"],
+        ["deg", "degrees"],
+        ["pi", "multiples of π"],
+      ] as const
+    ).map(([u, name]) => ({ id: `unit-${u}`, label: name, active: unit === u, onPress: () => dispatch({ type: "plot/setDisplay", plotIds: targets, display: { phaseUnit: u } }) })),
+  });
   const turnBy = (angle: number) => () => {
     const s = store.state;
     const placements = computePlacements(s);
