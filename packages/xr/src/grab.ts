@@ -72,30 +72,33 @@ export const RAY_GRAB = {
 
 /**
  * One hand, at a distance: the object is held at a point along the pointer's ray.
- * - Pointing elsewhere carries it round with the ray (it keeps facing you the same way).
+ * - Pointing elsewhere carries it with the ray, without turning it.
  * - Moving the hand towards or away from your head pulls it in or pushes it out, amplified,
  *   so it can be brought right up to you (or around you) and sent far away.
- * - Twisting the wrist, or the thumbstick, turns it side to side about the vertical.
+ * - Twisting the wrist, or the thumbstick, turns it side to side about a vertical axis
+ *   through its pivot (for a plot, the middle of its time axis), which stays put.
  * - Thumbstick forward/back also pushes/pulls.
  * Rotation is yaw only, so plots stay level.
  */
 export class RayGrab {
   distance: number;
-  readonly #offset: THREE.Matrix4;
-  readonly #heading0: number;
+  /** World offset from the hold point to the pivot. */
+  readonly #pivotOffset: THREE.Vector3;
+  /** Object relative to its pivot. */
+  readonly #local: THREE.Matrix4;
   readonly #roll0: number;
   readonly #reach0: number;
   readonly #distance0: number;
   #stickDistance = 0;
   #stickYaw = 0;
 
-  constructor(pose: PointerPose, head: THREE.Vector3, distance: number, object0: THREE.Matrix4) {
+  constructor(pose: PointerPose, head: THREE.Vector3, distance: number, object0: THREE.Matrix4, pivot: THREE.Vector3) {
     this.distance = this.#distance0 = Math.max(0, distance);
-    this.#heading0 = heading(pose.direction);
     this.#roll0 = rollOf(pose.quaternion);
     this.#reach0 = pose.origin.distanceTo(head);
     const point = pose.origin.clone().addScaledVector(pose.direction, this.distance);
-    this.#offset = new THREE.Matrix4().makeTranslation(point.x, point.y, point.z).multiply(_m.makeRotationY(this.#heading0)).invert().multiply(object0);
+    this.#pivotOffset = pivot.clone().sub(point);
+    this.#local = new THREE.Matrix4().makeTranslation(-pivot.x, -pivot.y, -pivot.z).multiply(object0);
   }
 
   /** Apply thumbstick input (x: turn, y: push(-)/pull(+), xr-standard axes). */
@@ -108,10 +111,9 @@ export class RayGrab {
     const reach = pose.origin.distanceTo(head) - this.#reach0;
     this.distance = Math.max(0, this.#distance0 + this.#stickDistance + RAY_GRAB.reachGain * reach);
     this.#stickDistance = this.distance - this.#distance0 - RAY_GRAB.reachGain * reach; // stop at the hand, not behind it
-    const twist = wrapAngle(rollOf(pose.quaternion) - this.#roll0);
-    const yaw = heading(pose.direction) - RAY_GRAB.twistGain * twist + this.#stickYaw;
-    const point = pose.origin.clone().addScaledVector(pose.direction, this.distance);
-    return out.makeTranslation(point.x, point.y, point.z).multiply(_m.makeRotationY(yaw)).multiply(this.#offset);
+    const yaw = -RAY_GRAB.twistGain * wrapAngle(rollOf(pose.quaternion) - this.#roll0) + this.#stickYaw;
+    const pivot = pose.origin.clone().addScaledVector(pose.direction, this.distance).add(this.#pivotOffset);
+    return out.makeTranslation(pivot.x, pivot.y, pivot.z).multiply(_m.makeRotationY(yaw)).multiply(this.#local);
   }
 }
 
@@ -120,9 +122,9 @@ function wrapAngle(a: number): number {
 }
 
 /**
- * Two hands: the object moves with the midpoint between the hands, turns about the vertical
- * as the line between them turns, and scales with their separation. Rotation is yaw only,
- * so plots stay level.
+ * Two hands: the object moves with the midpoint between the hands, and turns (about the
+ * vertical) and scales (with the hands' separation) about its own pivot, which therefore
+ * stays put apart from following the hands. Rotation is yaw only, so plots stay level.
  */
 export class TwoHandGrab {
   readonly #mid0: THREE.Vector3;
@@ -130,8 +132,10 @@ export class TwoHandGrab {
   readonly #heading0: number;
   readonly #object0: THREE.Matrix4;
   readonly #scale0: number;
+  readonly #pivot: THREE.Vector3;
 
-  constructor(a0: THREE.Vector3, b0: THREE.Vector3, object0: THREE.Matrix4) {
+  constructor(a0: THREE.Vector3, b0: THREE.Vector3, object0: THREE.Matrix4, pivot: THREE.Vector3) {
+    this.#pivot = pivot.clone();
     this.#mid0 = a0.clone().add(b0).multiplyScalar(0.5);
     this.#dist0 = Math.max(a0.distanceTo(b0), 1e-3);
     this.#heading0 = heading(b0.clone().sub(a0));
@@ -140,15 +144,15 @@ export class TwoHandGrab {
   }
 
   objectWorld(a: THREE.Vector3, b: THREE.Vector3, out = new THREE.Matrix4()): THREE.Matrix4 {
-    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const pivot = a.clone().add(b).multiplyScalar(0.5).sub(this.#mid0).add(this.#pivot);
     const target = THREE.MathUtils.clamp((this.#scale0 * a.distanceTo(b)) / this.#dist0, MIN_WORKSPACE_SCALE, MAX_WORKSPACE_SCALE);
     const s = target / this.#scale0;
     const yaw = heading(b.clone().sub(a)) - this.#heading0;
     return out
-      .makeTranslation(mid.x, mid.y, mid.z)
+      .makeTranslation(pivot.x, pivot.y, pivot.z)
       .multiply(_m.makeRotationY(yaw))
       .multiply(new THREE.Matrix4().makeScale(s, s, s))
-      .multiply(new THREE.Matrix4().makeTranslation(-this.#mid0.x, -this.#mid0.y, -this.#mid0.z))
+      .multiply(new THREE.Matrix4().makeTranslation(-this.#pivot.x, -this.#pivot.y, -this.#pivot.z))
       .multiply(this.#object0);
   }
 }

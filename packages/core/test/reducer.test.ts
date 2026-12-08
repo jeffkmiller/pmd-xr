@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { Store, computePlacements, initialState, reduce, type Command, type SceneState } from "../src";
+import { Store, computePlacements, initialState, reduce, turnAboutMiddle, type Command, type SceneState } from "../src";
 import { makeSequence } from "./fixtures";
 
 function apply(...cmds: Command[]): SceneState {
@@ -98,5 +98,21 @@ describe("Store", () => {
     store.dispatch({ type: "plot/setSpin", plotIds: ["missing"], spin: 1 }); // no-op
     expect(seen).toContain("selection/set");
     expect(seen).not.toContain("plot/setSpin");
+  });
+});
+
+describe("turnAboutMiddle", () => {
+  it("keeps the middle of the time axis fixed", () => {
+    // 5 steps: axis from x=0 to x=4, middle at x=2. A half turn puts step 0 at x=4.
+    const t = turnAboutMiddle({ position: [0, 0, 0], rotation: [0, 0, 0, 1], scale: 1 }, 5, Math.PI);
+    expect(t.position[0]).toBeCloseTo(4);
+    expect(t.position[2]).toBeCloseTo(0);
+    expect(Math.abs(t.rotation[1])).toBeCloseTo(1);
+  });
+
+  it("turns a quarter turn about the middle", () => {
+    const t = turnAboutMiddle({ position: [1, 2, 3], rotation: [0, 0, 0, 1], scale: 2 }, 3, Math.PI / 2);
+    // Middle at x = 1 + 2 = 3; after +90° about y, step 0 sits at z = 3 + 2.
+    expect(t.position).toEqual([expect.closeTo(3), 2, expect.closeTo(5)]);
   });
 });

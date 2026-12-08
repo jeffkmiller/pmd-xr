@@ -177,8 +177,8 @@ export class XRInput {
 
   /**
    * Bring plots to the viewer.
-   * "front": each plot about 1.2 m long, 0.9 m ahead at eye height, time running left to right,
-   *          several plots stacked downwards.
+   * "front": each plot about 1.2 m long, 1 m ahead at eye height, time running left to right,
+   *          several plots stacked downwards. The panel moves aside so it does not collide.
    * "inside": the first plot enlarged around you (radius 1 m), its first chord where you stand
    *          and time running straight ahead.
    */
@@ -203,13 +203,24 @@ export class XRInput {
         const right = new THREE.Vector3(-forward.z, 0, forward.x);
         const origin = head
           .clone()
-          .addScaledVector(forward, 0.9)
+          .addScaledVector(forward, 1)
           .addScaledVector(right, (-length * s) / 2)
           .add(new THREE.Vector3(0, -0.1 - i * 2.6 * CYLINDER_RADIUS * s, 0));
         world = composeYawScale(origin, heading(right), s);
       }
       store.dispatch({ type: "plot/setPlacement", plotId, placement: toParentTransform(world, parent) });
     });
+    this.#panelAside(head, forward);
+  }
+
+  /** Move the panel out of the way of plots placed ahead: off to the left, near at hand. */
+  #panelAside(head: THREE.Vector3, forward: THREE.Vector3): void {
+    const obj = this.#opts.panel.object;
+    const dir = forward.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), THREE.MathUtils.degToRad(60));
+    obj.position.copy(head).addScaledVector(dir, 0.5);
+    obj.position.y = head.y - 0.25;
+    obj.lookAt(head.x, obj.position.y, head.z);
+    obj.rotateX(-0.25);
   }
 
   #viewer(): { head: THREE.Vector3; forward: THREE.Vector3 } {
@@ -338,17 +349,26 @@ export class XRInput {
       return;
     }
     obj.updateMatrixWorld();
+    const pivot = this.#pivot(target, obj);
     if (holders.length === 1) {
       const p = holders[0]!;
       const pose = this.#pose(p);
-      // Hold at the point that was hit, or else level with the object's origin along the ray.
-      const origin = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
-      const distance = p.pressDistance ?? Math.max(0, origin.sub(pose.origin).dot(pose.direction));
+      // Hold at the point that was hit, or else level with the pivot along the ray.
+      const distance = p.pressDistance ?? Math.max(0, pivot.clone().sub(pose.origin).dot(pose.direction));
       p.pressDistance = null;
-      this.#grabs.set(target, new RayGrab(pose, this.#viewer().head, distance, obj.matrixWorld));
+      this.#grabs.set(target, new RayGrab(pose, this.#viewer().head, distance, obj.matrixWorld, pivot));
     } else {
-      this.#grabs.set(target, new TwoHandGrab(this.#pose(holders[0]!).origin, this.#pose(holders[1]!).origin, obj.matrixWorld));
+      this.#grabs.set(target, new TwoHandGrab(this.#pose(holders[0]!).origin, this.#pose(holders[1]!).origin, obj.matrixWorld, pivot));
     }
+  }
+
+  /** The point a held object turns and scales about: a plot's mid-axis, or the centre of everything. */
+  #pivot(target: Target, obj: THREE.Object3D): THREE.Vector3 {
+    const view = target === WORKSPACE ? undefined : this.#opts.sceneView.views.get(target);
+    if (view) return new THREE.Vector3(plotLength(view.sequence.steps.length) / 2, 0, 0).applyMatrix4(obj.matrixWorld);
+    const box = new THREE.Box3();
+    for (const v of this.#opts.sceneView.views.values()) box.expandByObject(v.pickTarget);
+    return box.isEmpty() ? new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld) : box.getCenter(new THREE.Vector3());
   }
 
   #moveTarget(target: Target): void {
