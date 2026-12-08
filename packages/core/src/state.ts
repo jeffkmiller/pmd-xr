@@ -24,9 +24,16 @@ export interface PlotDisplay {
   shell: boolean;
   slices: boolean;
   axis: boolean;
+  /** Chord labels above each slice. */
   labels: boolean;
+  /** Sequence title (placed so it never covers the plot). */
+  title: boolean;
   /** Radial guide lines per slice dividing the circle into this many sectors (0 = none). */
   radialDivisions: number;
+  /** Highlighted 0 rad line, quarter-turn lines, their phase labels, and magnitude ticks. */
+  phaseGuides: boolean;
+  /** Δmagnitude / Δphase label on every PMD arc. */
+  pmdLabels: boolean;
 }
 
 export const DEFAULT_DISPLAY: PlotDisplay = {
@@ -35,7 +42,10 @@ export const DEFAULT_DISPLAY: PlotDisplay = {
   slices: true,
   axis: true,
   labels: true,
+  title: true,
   radialDivisions: 12,
+  phaseGuides: true,
+  pmdLabels: false,
 };
 
 export interface PlotState {

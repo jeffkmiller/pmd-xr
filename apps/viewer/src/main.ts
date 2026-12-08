@@ -7,7 +7,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { VRButton } from "three/examples/jsm/webxr/VRButton.js";
 import { Store, initialState } from "@pmd-xr/core";
-import { SceneView } from "@pmd-xr/render";
+import { SceneView, Tooltip } from "@pmd-xr/render";
 import { VRPanel, XRInput } from "@pmd-xr/xr";
 import { detectMode, listSamples, loadSample, type SampleInfo } from "./data";
 import { addSequenceAsPlot, mountPanel } from "./panel";
@@ -47,7 +47,29 @@ sceneView.sync(store.state);
 const vrPanel = new VRPanel();
 vrPanel.object.visible = false; // shown on entering VR
 scene.add(vrPanel.object);
-const xrInput = new XRInput({ renderer, scene, store, sceneView, panel: vrPanel });
+/** Per-viewer preferences (local, not shared with other viewers). */
+const prefs = { showValues: true };
+const xrInput = new XRInput({ renderer, scene, store, sceneView, panel: vrPanel, showValues: () => prefs.showValues });
+
+// Desktop: hovering the mouse over a node or arc shows its values.
+const mouseTooltip = new Tooltip();
+scene.add(mouseTooltip.object);
+const mouse = new THREE.Vector2();
+let mouseActive = false;
+renderer.domElement.addEventListener("pointermove", (e) => {
+  mouse.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
+  mouseActive = true;
+});
+renderer.domElement.addEventListener("pointerleave", () => (mouseActive = false));
+const mouseRaycaster = new THREE.Raycaster();
+function updateMouseTooltip(): void {
+  if (!prefs.showValues || !mouseActive) return mouseTooltip.hide();
+  mouseRaycaster.setFromCamera(mouse, camera);
+  const tolerance = 0.012 * camera.position.distanceTo(controls.target);
+  const found = sceneView.pointAt(mouseRaycaster.ray, tolerance);
+  if (found) mouseTooltip.show(found.text, found.point, camera.position);
+  else mouseTooltip.hide();
+}
 
 /** Point the desktop camera at everything that is shown. */
 function frameAll(): void {
@@ -72,8 +94,14 @@ window.addEventListener("resize", () => {
 const clock = new THREE.Clock();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1);
-  if (renderer.xr.isPresenting) xrInput.update(dt);
-  else controls.update();
+  if (renderer.xr.isPresenting) {
+    mouseTooltip.hide();
+    xrInput.update(dt);
+  } else {
+    controls.update();
+    sceneView.updateForViewer(camera.position);
+    updateMouseTooltip();
+  }
   renderer.render(scene, camera);
 });
 
@@ -92,6 +120,11 @@ function mountVRPanel(samples: SampleInfo[]): void {
         },
         addSample: (file) => void loadSample(file).then((seq) => addSequenceAsPlot({ store, newPlotId }, seq)),
         placeForViewer: (plotIds, mode) => xrInput.placeForViewer(plotIds, mode),
+        showValues: prefs.showValues,
+        setShowValues: (on) => {
+          prefs.showValues = on;
+          refresh();
+        },
       }),
     );
   store.subscribe(refresh);
@@ -100,7 +133,7 @@ function mountVRPanel(samples: SampleInfo[]): void {
 
 async function start(): Promise<void> {
   const { mode, detail } = await detectMode();
-  mountPanel(document.getElementById("panel")!, { store, sceneView, mode, modeDetail: detail, newPlotId, onFrameAll: frameAll });
+  mountPanel(document.getElementById("panel")!, { store, sceneView, mode, modeDetail: detail, newPlotId, onFrameAll: frameAll, prefs });
   mountVRPanel(await listSamples().catch(() => []));
 
   // Opening demo: the same progression in two keys, stacked for comparison.

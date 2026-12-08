@@ -4,6 +4,7 @@
  */
 import * as THREE from "three";
 import { computePlacements, type PlotId, type SceneState, type Transform } from "@pmd-xr/core";
+import { describeFeature } from "./features";
 import { PlotView } from "./PlotView";
 
 function applyTransform(obj: THREE.Object3D, t: Transform): void {
@@ -35,6 +36,22 @@ export class SceneView {
   plotIdOf(obj: THREE.Object3D): PlotId | null {
     const id: unknown = obj.userData.plotId;
     return typeof id === "string" && this.#views.has(id) ? id : null;
+  }
+
+  /** The node or arc nearest a world ray across all plots, with its value text. */
+  pointAt(ray: THREE.Ray, maxDistance: number): { plotId: PlotId; text: string; point: THREE.Vector3; along: number } | null {
+    let best: { plotId: PlotId; text: string; point: THREE.Vector3; along: number } | null = null;
+    for (const [plotId, view] of this.#views) {
+      const hit = view.nearestFeature(ray, maxDistance);
+      if (hit && (!best || hit.along < best.along)) best = { plotId, text: describeFeature(view.sequence, hit.feature), point: hit.point, along: hit.along };
+    }
+    return best;
+  }
+
+  /** Per-frame, viewer-dependent adjustments (e.g. keeping titles out of the way). */
+  updateForViewer(viewerWorld: THREE.Vector3): void {
+    this.workspace.updateMatrixWorld();
+    for (const view of this.#views.values()) view.updateForViewer(viewerWorld);
   }
 
   /** Plots currently pointed at by this viewer (local UI, not shared state). */

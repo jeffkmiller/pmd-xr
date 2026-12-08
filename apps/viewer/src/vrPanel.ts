@@ -7,6 +7,7 @@ import { COMPONENT_COLORS, COMPONENT_NAMES, computePlacements, initialState, tur
 import type { SceneView } from "@pmd-xr/render";
 import type { PanelContent, PanelRow } from "@pmd-xr/xr";
 import type { SampleInfo } from "./data";
+import { DISPLAY_TOGGLES } from "./panel";
 
 export interface VRPanelDeps {
   store: Store;
@@ -17,6 +18,9 @@ export interface VRPanelDeps {
   addSample: (file: string) => void;
   /** Bring plots to the viewer: in front of them, or enlarged around them. */
   placeForViewer: (plotIds: PlotId[], mode: "front" | "inside") => void;
+  /** Per-viewer: pointing at a node or arc shows its values. */
+  showValues: boolean;
+  setShowValues: (on: boolean) => void;
 }
 
 const SPIN_STEP = Math.PI / 12; // 15°
@@ -83,13 +87,14 @@ export function vrPanelContent(state: SceneState, deps: VRPanelDeps): PanelConte
       return { id: `F${k + 1}`, label: name, color: COMPONENT_COLORS[k], active: on, onPress: () => dispatch({ type: "plot/setComponent", plotIds: targets, component: k, visible: !on }) };
     }),
   });
-  rows.push({
-    kind: "buttons",
-    buttons: (["shell", "slices", "axis", "labels"] as const).map((key) => {
-      const on = first?.display[key] ?? true;
-      return { id: key, label: key, active: on, onPress: () => dispatch({ type: "plot/setDisplay", plotIds: targets, display: { [key]: !on } }) };
+  const toggles = [
+    ...DISPLAY_TOGGLES.map(([key, name]) => {
+      const on = first?.display[key] ?? false;
+      return { id: key, label: name, active: on, onPress: () => dispatch({ type: "plot/setDisplay", plotIds: targets, display: { [key]: !on } }) };
     }),
-  });
+    { id: "show-values", label: "pointer values", active: deps.showValues, onPress: () => deps.setShowValues(!deps.showValues) },
+  ];
+  for (let i = 0; i < toggles.length; i += 4) rows.push({ kind: "buttons", buttons: toggles.slice(i, i + 4) });
   const radial = first?.display.radialDivisions ?? 12;
   rows.push({ kind: "heading", text: `Radial lines per slice — ${radial ? `${radial} (${+(360 / radial).toFixed(1)}°)` : "none"}` });
   rows.push({
