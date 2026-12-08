@@ -2,20 +2,24 @@
  * WebXR input for controllers and tracked hands. Like every other input it only reads
  * state and dispatches commands; the in-world panel is the one piece of local UI it moves.
  *
- * Trigger, or pinch with a hand:
- *   on a plot        drag to move it; a quick tap toggles its selection
- *   on the panel     press a button; drag the title bar to move the panel
- *   on empty space   drag to move everything; a quick tap clears the selection
- * Grip: move everything. Both hands grabbing everything: scale and turn it.
- * Thumbstick left/right: spin the selected plots (all plots when none are selected).
+ * Trigger or grip (or pinch with a hand), pointing at:
+ *   a plot           hold to move that plot; a quick tap toggles its selection
+ *   empty space      hold to move everything; a quick tap clears the selection
+ *   the panel        press a button (trigger/pinch); drag the title bar to move the panel
+ * While holding with one hand:
+ *   move your hand towards / away from you   pull in / push out (amplified)
+ *   twist your wrist                         turn it side to side
+ *   thumbstick                               forward/back: push/pull; left/right: turn
+ * Holding the same thing with both hands: scale it and turn it.
+ * Not holding: thumbstick left/right spins the selected plots (all plots when none selected).
  * B / Y: bring the panel in front of you.
  */
 import * as THREE from "three";
 import { XRControllerModelFactory } from "three/examples/jsm/webxr/XRControllerModelFactory.js";
 import { XRHandModelFactory } from "three/examples/jsm/webxr/XRHandModelFactory.js";
-import type { PlotId, Store } from "@pmd-xr/core";
+import { CYLINDER_RADIUS, plotLength, type PlotId, type Store } from "@pmd-xr/core";
 import type { SceneView } from "@pmd-xr/render";
-import { OneHandGrab, TwoHandGrab, toParentTransform } from "./grab";
+import { OneHandGrab, RayGrab, TwoHandGrab, heading, toParentTransform, type PointerPose } from "./grab";
 import type { VRPanel } from "./VRPanel";
 
 const RAY_LENGTH = 5;
@@ -23,20 +27,23 @@ const TAP_MS = 350;
 const TAP_MOVE_M = 0.03;
 const SPIN_RATE = Math.PI / 2; // radians per second at full stick
 const STICK_DEADZONE = 0.2;
-/** xr-standard gamepad mapping (Quest Touch): 4 = A/X, 5 = B/Y. */
+/** xr-standard gamepad mapping (Quest Touch): 4 = A/X, 5 = B/Y; axes 2/3 = thumbstick. */
 const SUMMON_BUTTON = 5;
 
 const RAY_COLOR = 0xffffff;
 const RAY_HIT_COLOR = 0x35e0f0;
 
+/** A grabbable thing: one plot, or the whole workspace. */
+const WORKSPACE = "\u0000workspace";
+type Target = PlotId | typeof WORKSPACE;
+
 type Hit =
   | { kind: "plot"; plotId: PlotId; distance: number; point: THREE.Vector3 }
   | { kind: "panel"; target: string | null; distance: number; point: THREE.Vector3 };
 
-type Grab =
-  | { kind: "plot"; plotId: PlotId; grab: OneHandGrab }
-  | { kind: "panel"; grab: OneHandGrab }
-  | { kind: "workspace" };
+type Grab = { kind: "object"; target: Target } | { kind: "panel"; grab: OneHandGrab };
+
+type Via = "select" | "squeeze";
 
 interface Pointer {
   controller: THREE.XRTargetRaySpace;
@@ -45,13 +52,19 @@ interface Pointer {
   cursor: THREE.Mesh;
   hit: Hit | null;
   grab: Grab | null;
+  /** Ray length to show while holding. */
   grabDistance: number;
-  /** Which button started the grab, so only that button ends it. */
-  via: "select" | "squeeze" | null;
+  /** Buttons currently holding the grab; it ends when all are released. */
+  via: Set<Via>;
   pressedAt: number;
   pressPosition: THREE.Vector3;
+  /** Ray distance to what was hit when this pointer started its grab (used once). */
+  pressDistance: number | null;
   summonDown: boolean;
 }
+
+/** Where "bring to me" puts plots. */
+export type ViewerPlacement = "front" | "inside";
 
 export interface XRInputOptions {
   renderer: THREE.WebGLRenderer;
@@ -65,7 +78,8 @@ export class XRInput {
   readonly #opts: XRInputOptions;
   readonly #pointers: Pointer[] = [];
   readonly #raycaster = new THREE.Raycaster();
-  #workspaceGrab: OneHandGrab | TwoHandGrab | null = null;
+  /** Active grab per target; restarted whenever the number of hands holding it changes. */
+  readonly #grabs = new Map<Target, RayGrab | TwoHandGrab>();
   #placePanel = false;
 
   constructor(opts: XRInputOptions) {
@@ -89,9 +103,9 @@ export class XRInput {
         pointer.hit = null;
       });
       controller.addEventListener("selectstart", () => this.#press(pointer, "select"));
-      controller.addEventListener("selectend", () => this.#releaseIf(pointer, "select"));
-      controller.addEventListener("squeezestart", () => this.#grabWorkspace(pointer, "squeeze"));
-      controller.addEventListener("squeezeend", () => this.#releaseIf(pointer, "squeeze"));
+      controller.addEventListener("selectend", () => this.#unpress(pointer, "select"));
+      controller.addEventListener("squeezestart", () => this.#press(pointer, "squeeze"));
+      controller.addEventListener("squeezeend", () => this.#unpress(pointer, "squeeze"));
 
       const grip = renderer.xr.getControllerGrip(i);
       grip.add(controllerModels.createControllerModel(grip));
@@ -132,36 +146,79 @@ export class XRInput {
       p.ray.visible = true;
       if (!p.grab) p.hit = this.#raycast(p);
       const hit = p.grab ? null : p.hit;
-      p.ray.scale.z = p.grab ? p.grabDistance : (hit?.distance ?? RAY_LENGTH);
-      p.ray.material.color.setHex(hit ? RAY_HIT_COLOR : RAY_COLOR);
+      p.ray.scale.z = Math.max(p.grab ? p.grabDistance : (hit?.distance ?? RAY_LENGTH), 0.01);
+      p.ray.material.color.setHex(hit || p.grab ? RAY_HIT_COLOR : RAY_COLOR);
       p.cursor.visible = !!hit;
       if (hit) p.cursor.position.copy(hit.point);
       if (hit?.kind === "plot") hovered.add(hit.plotId);
       if (hit?.kind === "panel" && hit.target) panelHover = hit.target;
-      if (p.grab?.kind === "plot") hovered.add(p.grab.plotId);
-
-      this.#moveGrabbed(p);
+      if (p.grab?.kind === "object" && p.grab.target !== WORKSPACE) hovered.add(p.grab.target);
+      if (p.grab?.kind === "panel") {
+        const obj = panel.object;
+        p.grab.grab.objectWorld(p.controller.matrixWorld).decompose(obj.position, obj.quaternion, obj.scale);
+      }
       this.#gamepad(p, dt);
     }
-    if (this.#workspaceGrab) this.#moveWorkspace();
+    for (const target of this.#grabs.keys()) this.#moveTarget(target);
     sceneView.setHover(hovered);
     panel.setHover(panelHover);
   }
 
   /** Put the panel in front of the viewer, a little low and to the left, facing them. */
   summonPanel(): void {
-    const camera = this.#opts.renderer.xr.getCamera();
-    const head = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
-    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
-    forward.y = 0;
-    if (forward.lengthSq() < 1e-6) forward.set(0, 0, -1);
-    forward.normalize();
+    const { head, forward } = this.#viewer();
     const left = new THREE.Vector3(forward.z, 0, -forward.x);
     const obj = this.#opts.panel.object;
     obj.position.copy(head).addScaledVector(forward, 0.55).addScaledVector(left, 0.25);
     obj.position.y = head.y - 0.2;
     obj.lookAt(head.x, obj.position.y, head.z);
     obj.rotateX(-0.25);
+  }
+
+  /**
+   * Bring plots to the viewer.
+   * "front": each plot about 1.2 m long, 0.9 m ahead at eye height, time running left to right,
+   *          several plots stacked downwards.
+   * "inside": the first plot enlarged around you (radius 1 m), its first chord where you stand
+   *          and time running straight ahead.
+   */
+  placeForViewer(plotIds: PlotId[], mode: ViewerPlacement): void {
+    const { store, sceneView } = this.#opts;
+    const { head, forward } = this.#viewer();
+    sceneView.workspace.updateMatrixWorld();
+    const parent = sceneView.workspace.matrixWorld;
+    const ids = mode === "inside" ? plotIds.slice(0, 1) : plotIds;
+
+    ids.forEach((plotId, i) => {
+      const plot = store.state.plots[plotId];
+      const sequence = plot && store.state.sequences[plot.sequenceId];
+      if (!sequence) return;
+      const length = plotLength(sequence.steps.length);
+      let world: THREE.Matrix4;
+      if (mode === "inside") {
+        const s = 1 / CYLINDER_RADIUS;
+        world = composeYawScale(head, heading(forward), s);
+      } else {
+        const s = Math.min(0.2 / CYLINDER_RADIUS, 1.2 / Math.max(length, 1));
+        const right = new THREE.Vector3(-forward.z, 0, forward.x);
+        const origin = head
+          .clone()
+          .addScaledVector(forward, 0.9)
+          .addScaledVector(right, (-length * s) / 2)
+          .add(new THREE.Vector3(0, -0.1 - i * 2.6 * CYLINDER_RADIUS * s, 0));
+        world = composeYawScale(origin, heading(right), s);
+      }
+      store.dispatch({ type: "plot/setPlacement", plotId, placement: toParentTransform(world, parent) });
+    });
+  }
+
+  #viewer(): { head: THREE.Vector3; forward: THREE.Vector3 } {
+    const camera = this.#opts.renderer.xr.getCamera();
+    const head = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.getWorldQuaternion(new THREE.Quaternion()));
+    forward.y = 0;
+    if (forward.lengthSq() < 1e-6) forward.set(0, 0, -1);
+    return { head, forward: forward.normalize() };
   }
 
   #makePointer(controller: THREE.XRTargetRaySpace): Pointer {
@@ -180,11 +237,20 @@ export class XRInput {
       hit: null,
       grab: null,
       grabDistance: RAY_LENGTH,
-      via: null,
+      via: new Set(),
       pressedAt: 0,
       pressPosition: new THREE.Vector3(),
+      pressDistance: null,
       summonDown: false,
     };
+  }
+
+  #pose(p: Pointer): PointerPose {
+    const m = p.controller.matrixWorld;
+    const origin = new THREE.Vector3();
+    const quaternion = new THREE.Quaternion();
+    m.decompose(origin, quaternion, new THREE.Vector3());
+    return { origin, quaternion, direction: new THREE.Vector3(0, 0, -1).applyQuaternion(quaternion) };
   }
 
   #raycast(p: Pointer): Hit | null {
@@ -203,108 +269,113 @@ export class XRInput {
     return plotId ? { kind: "plot", plotId, distance: first.distance, point: first.point } : null;
   }
 
-  #press(p: Pointer, via: "select"): void {
-    if (p.grab) return;
+  #press(p: Pointer, via: Via): void {
+    if (p.grab) {
+      p.via.add(via); // e.g. grip added while holding with the trigger
+      return;
+    }
     const hit = p.hit;
     p.pressedAt = performance.now();
     p.pressPosition.setFromMatrixPosition(p.controller.matrixWorld);
 
     if (hit?.kind === "panel") {
       const { panel } = this.#opts;
+      if (via !== "select") return;
       if (hit.target === "title") {
         p.grab = { kind: "panel", grab: new OneHandGrab(p.controller.matrixWorld, panel.object.matrixWorld) };
-        p.via = via;
+        p.via.add(via);
         p.grabDistance = hit.distance;
       } else if (hit.target) {
         panel.press(hit.target);
       }
       return;
     }
-    if (hit?.kind === "plot") {
-      const view = this.#opts.sceneView.views.get(hit.plotId);
-      if (!view) return;
-      p.grab = { kind: "plot", plotId: hit.plotId, grab: new OneHandGrab(p.controller.matrixWorld, view.root.matrixWorld) };
-      p.via = via;
-      p.grabDistance = hit.distance;
-      return;
-    }
-    this.#grabWorkspace(p, via);
+    const target: Target = hit?.kind === "plot" ? hit.plotId : WORKSPACE;
+    p.grab = { kind: "object", target };
+    p.pressDistance = hit?.kind === "plot" ? hit.distance : null;
+    p.via.add(via);
+    this.#restartGrab(target);
   }
 
-  #grabWorkspace(p: Pointer, via: "select" | "squeeze"): void {
-    if (p.grab) return;
-    p.grab = { kind: "workspace" };
-    p.via = via;
-    p.grabDistance = p.hit?.distance ?? RAY_LENGTH;
-    if (via === "squeeze") p.pressedAt = 0; // grip never counts as a tap
-    this.#restartWorkspaceGrab();
-  }
-
-  #releaseIf(p: Pointer, via: "select" | "squeeze"): void {
-    if (p.via === via) this.#release(p);
+  #unpress(p: Pointer, via: Via): void {
+    if (!p.via.delete(via)) return;
+    if (p.via.size === 0) this.#release(p);
   }
 
   #release(p: Pointer): void {
     const grab = p.grab;
+    p.via.clear();
     if (!grab) return;
     p.grab = null;
-    p.via = null;
+    if (grab.kind !== "object") return;
 
     const moved = new THREE.Vector3().setFromMatrixPosition(p.controller.matrixWorld).distanceTo(p.pressPosition);
-    const tap = p.pressedAt > 0 && performance.now() - p.pressedAt < TAP_MS && moved < TAP_MOVE_M;
+    const tap = performance.now() - p.pressedAt < TAP_MS && moved < TAP_MOVE_M;
     const { store } = this.#opts;
-    if (grab.kind === "plot" && tap) {
+    if (tap) {
       const sel = store.state.selection;
-      const next = sel.includes(grab.plotId) ? sel.filter((id) => id !== grab.plotId) : [...sel, grab.plotId];
+      const id = grab.target;
+      const next = id === WORKSPACE ? [] : sel.includes(id) ? sel.filter((s) => s !== id) : [...sel, id];
       store.dispatch({ type: "selection/set", plotIds: next });
     }
-    if (grab.kind === "workspace") {
-      if (tap) store.dispatch({ type: "selection/set", plotIds: [] });
-      this.#restartWorkspaceGrab();
-    }
+    this.#restartGrab(grab.target);
   }
 
-  /** (Re)start the workspace grab whenever the number of hands holding it changes. */
-  #restartWorkspaceGrab(): void {
-    const holders = this.#pointers.filter((p) => p.grab?.kind === "workspace");
-    const ws = this.#opts.sceneView.workspace;
-    ws.updateMatrixWorld();
-    if (holders.length === 0) {
-      this.#workspaceGrab = null;
-    } else if (holders.length === 1) {
-      this.#workspaceGrab = new OneHandGrab(holders[0]!.controller.matrixWorld, ws.matrixWorld);
+  #holders(target: Target): Pointer[] {
+    return this.#pointers.filter((p) => p.grab?.kind === "object" && p.grab.target === target);
+  }
+
+  #targetObject(target: Target): THREE.Object3D | null {
+    const { sceneView } = this.#opts;
+    return target === WORKSPACE ? sceneView.workspace : (sceneView.views.get(target)?.root ?? null);
+  }
+
+  #restartGrab(target: Target): void {
+    const holders = this.#holders(target);
+    const obj = this.#targetObject(target);
+    if (holders.length === 0 || !obj) {
+      this.#grabs.delete(target);
+      return;
+    }
+    obj.updateMatrixWorld();
+    if (holders.length === 1) {
+      const p = holders[0]!;
+      const pose = this.#pose(p);
+      // Hold at the point that was hit, or else level with the object's origin along the ray.
+      const origin = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
+      const distance = p.pressDistance ?? Math.max(0, origin.sub(pose.origin).dot(pose.direction));
+      p.pressDistance = null;
+      this.#grabs.set(target, new RayGrab(pose, this.#viewer().head, distance, obj.matrixWorld));
     } else {
-      this.#workspaceGrab = new TwoHandGrab(position(holders[0]!), position(holders[1]!), ws.matrixWorld);
+      this.#grabs.set(target, new TwoHandGrab(this.#pose(holders[0]!).origin, this.#pose(holders[1]!).origin, obj.matrixWorld));
     }
   }
 
-  #moveWorkspace(): void {
-    const holders = this.#pointers.filter((p) => p.grab?.kind === "workspace");
-    const grab = this.#workspaceGrab;
+  #moveTarget(target: Target): void {
+    const grab = this.#grabs.get(target);
+    const obj = this.#targetObject(target);
+    const holders = this.#holders(target);
+    if (!grab || !obj || holders.length === 0) {
+      for (const p of holders) this.#release(p);
+      this.#grabs.delete(target);
+      return;
+    }
     let world: THREE.Matrix4;
-    if (grab instanceof TwoHandGrab && holders.length >= 2) world = grab.objectWorld(position(holders[0]!), position(holders[1]!));
-    else if (grab instanceof OneHandGrab && holders.length === 1) world = grab.objectWorld(holders[0]!.controller.matrixWorld);
-    else return;
-    const ws = this.#opts.sceneView.workspace;
-    const parent = ws.parent?.matrixWorld ?? new THREE.Matrix4();
-    this.#opts.store.dispatch({ type: "workspace/setTransform", transform: toParentTransform(world, parent) });
-  }
-
-  #moveGrabbed(p: Pointer): void {
-    const grab = p.grab;
-    if (grab?.kind === "plot") {
-      const { sceneView, store } = this.#opts;
-      const view = sceneView.views.get(grab.plotId);
-      if (!view?.root.parent) {
-        this.#release(p);
-        return;
-      }
-      const world = grab.grab.objectWorld(p.controller.matrixWorld);
-      store.dispatch({ type: "plot/setPlacement", plotId: grab.plotId, placement: toParentTransform(world, view.root.parent.matrixWorld) });
-    } else if (grab?.kind === "panel") {
-      const obj = this.#opts.panel.object;
-      grab.grab.objectWorld(p.controller.matrixWorld).decompose(obj.position, obj.quaternion, obj.scale);
+    if (grab instanceof RayGrab) {
+      const p = holders[0]!;
+      world = grab.objectWorld(this.#pose(p), this.#viewer().head);
+      p.grabDistance = grab.distance;
+    } else {
+      const [a, b] = [this.#pose(holders[0]!).origin, this.#pose(holders[1]!).origin];
+      world = grab.objectWorld(a, b);
+      const centre = new THREE.Vector3().setFromMatrixPosition(world);
+      for (const p of holders) p.grabDistance = this.#pose(p).origin.distanceTo(centre);
     }
+    const parent = obj.parent?.matrixWorld ?? new THREE.Matrix4();
+    const transform = toParentTransform(world, parent);
+    const { store } = this.#opts;
+    if (target === WORKSPACE) store.dispatch({ type: "workspace/setTransform", transform });
+    else store.dispatch({ type: "plot/setPlacement", plotId: target, placement: transform });
   }
 
   #gamepad(p: Pointer, dt: number): void {
@@ -314,21 +385,29 @@ export class XRInput {
     if (summon && !p.summonDown) this.summonPanel();
     p.summonDown = summon;
 
-    const x = pad.axes[2] ?? 0;
-    if (Math.abs(x) < STICK_DEADZONE) return;
+    const dz = (v: number | undefined) => (Math.abs(v ?? 0) < STICK_DEADZONE ? 0 : (v ?? 0));
+    const x = dz(pad.axes[2]);
+    const y = dz(pad.axes[3]);
+    if (!x && !y) return;
+
+    if (p.grab?.kind === "object") {
+      const grab = this.#grabs.get(p.grab.target);
+      if (grab instanceof RayGrab) grab.stick(x, y, dt);
+      return;
+    }
+    if (!x) return;
     const { store } = this.#opts;
     const state = store.state;
     const targets = state.selection.length ? state.selection : state.plotOrder;
-    const delta = x * SPIN_RATE * dt;
     for (const id of targets) {
       const plot = state.plots[id];
-      if (plot) store.dispatch({ type: "plot/setSpin", plotIds: [id], spin: wrap(plot.spin + delta) });
+      if (plot) store.dispatch({ type: "plot/setSpin", plotIds: [id], spin: wrap(plot.spin + x * SPIN_RATE * dt) });
     }
   }
 }
 
-function position(p: Pointer): THREE.Vector3 {
-  return new THREE.Vector3().setFromMatrixPosition(p.controller.matrixWorld);
+function composeYawScale(position: THREE.Vector3, yaw: number, scale: number): THREE.Matrix4 {
+  return new THREE.Matrix4().compose(position, new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw), new THREE.Vector3(scale, scale, scale));
 }
 
 function wrap(a: number): number {

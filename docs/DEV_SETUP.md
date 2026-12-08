@@ -48,12 +48,18 @@ Re-run `./scripts/make-cert.sh` if the laptop's network address changes.
 2. `adb reverse tcp:5173 tcp:5173` (dev server) or `adb reverse tcp:8443 tcp:8443`.
 3. In the Quest browser open `https://localhost:5173/` (or `:8443`).
 
-**In VR:** point with a controller (or your hand) and pull the trigger (or pinch):
-drag a plot to move it, tap it to select it, press buttons on the floating panel, or drag
-the panel's title bar to move it. Trigger or grip on empty space moves everything; grab with
-both hands to scale and turn it. Thumbstick left/right spins plots; B or Y brings the panel
-to you. Hand and controller models are fetched from the WebXR input-profiles CDN, so they
-need an internet connection (pointing rays work without one).
+**In VR:** point with a controller (or your hand) and hold the trigger or grip (or pinch):
+- on a plot: hold it (a quick tap selects it); on empty space: hold everything;
+- while holding: move your hand towards/away from you to pull it in or push it away
+  (amplified, so it can come right up to you), twist your wrist or push the thumbstick
+  left/right to turn it, thumbstick forward/back to push/pull;
+- hold the same thing with both hands to scale and turn it.
+
+The floating panel (B or Y brings it to you; drag its title bar to move it) has the display
+controls plus "Bring in front of me" and "Put me inside" (enlarges the plot around you).
+Thumbstick left/right when not holding anything spins the plots about their time axis.
+Hand and controller models are fetched from the WebXR input-profiles CDN, so they need an
+internet connection (pointing rays work without one).
 
 **Without a headset:** the [Immersive Web Emulator](https://github.com/meta-quest/immersive-web-emulator)
 browser extension (MIT) emulates a Quest in desktop Chrome for testing XR input.

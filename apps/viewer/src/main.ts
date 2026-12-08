@@ -91,6 +91,7 @@ function mountVRPanel(samples: SampleInfo[]): void {
           refresh();
         },
         addSample: (file) => void loadSample(file).then((seq) => addSequenceAsPlot({ store, newPlotId }, seq)),
+        placeForViewer: (plotIds, mode) => xrInput.placeForViewer(plotIds, mode),
       }),
     );
   store.subscribe(refresh);
