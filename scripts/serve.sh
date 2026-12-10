@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/.."
 [ -f .certs/cert.pem ] || ./scripts/make-cert.sh
-[ -f apps/viewer/dist/index.html ] || npm run build
+npm run build --silent # always rebuild, so the server never shows a stale viewer
 PORT="${PORT:-8443}"
 LAN_IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "127.0.0.1")
 echo ""
